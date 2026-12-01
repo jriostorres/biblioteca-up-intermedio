@@ -16,7 +16,11 @@ const aPrestamo = (fila) => ({
   devuelto: fila.devuelto === 1,
 });
 
+// Minúsculas y sin acentos. LIKE y LOWER de SQLite solo entienden ASCII, por eso se registra como función SQL.
+const normalizar = (texto) => String(texto).normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
 export function crearRepositorio(db) {
+  db.function('normalizar', { deterministic: true }, normalizar);
   return {
     listarLibros() {
       return db.prepare('SELECT * FROM libros ORDER BY titulo').all().map(aLibro);
@@ -24,6 +28,11 @@ export function crearRepositorio(db) {
     buscarLibro(isbn) {
       const fila = db.prepare('SELECT * FROM libros WHERE isbn = ?').get(isbn);
       return fila ? aLibro(fila) : undefined;
+    },
+    buscarPorTitulo(texto) {
+      // instr (no LIKE): así % y _ del texto buscado se tratan como caracteres literales.
+      return db.prepare('SELECT * FROM libros WHERE instr(normalizar(titulo), normalizar(?)) > 0 ORDER BY titulo')
+        .all(texto).map(aLibro);
     },
     buscarPorAutor(texto) {
       return db.prepare('SELECT * FROM libros WHERE autor LIKE ? ORDER BY titulo').all(`%${texto}%`).map(aLibro);
