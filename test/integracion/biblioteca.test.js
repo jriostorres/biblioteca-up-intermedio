@@ -38,6 +38,17 @@ test('un libro prestado deja de estar disponible', () => {
   assert.equal(biblioteca.disponibles().length, total - 1);
 });
 
+test('no se puede prestar un libro que ya está prestado', () => {
+  const isbn = '9786070000027';
+  biblioteca.prestar(isbn, 'ana@up.edu.mx');
+  assert.throws(
+    () => biblioteca.prestar(isbn, 'luis@up.edu.mx'),
+    (error) => error.message.includes(isbn) && /prestado/i.test(error.message),
+  );
+  const { total } = db.prepare('SELECT COUNT(*) AS total FROM prestamos WHERE isbn = ?').get(isbn);
+  assert.equal(total, 1, 'el segundo intento no debe crear otro préstamo');
+});
+
 test('devolver un libro lo marca como disponible', () => {
   biblioteca.prestar('9786070000027', 'ana@up.edu.mx');
   biblioteca.devolver('9786070000027');
